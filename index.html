@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Wat drink ik erbij?">
+<meta name="theme-color" content="#7B1E2B">
+<link rel="apple-touch-icon" href="apple-touch-icon-v1.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192-v1.png">
+<link rel="manifest" href="manifest.json">
+<title>Wat drink ik erbij?</title>
+<script>(function(){try{var s=localStorage.getItem('drankErbij.tekst');if(s==='extra'||s==='enorm')document.documentElement.className='ts-'+s;}catch(e){}})();</script>
+<style>
+/* Lettergrootte zit op <html>: groot 26px (standaard), extra 30px, enorm 34px. Alles in rem. */
+:root{--bg:#fbf7f2;--kaart:#fff;--rand:#cfc3b5;--txt:#1a1a1a;--sub:#4a4440;--accent:#7B1E2B;--accent2:#5c1520;--goed:#1f6b3f;--blauw:#0b57d0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:26px;-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:9rem}
+html.ts-extra{font-size:30px}
+html.ts-enorm{font-size:34px}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-size:1rem;line-height:1.35;overflow-wrap:break-word;padding-bottom:calc(4.6rem + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:10;background:var(--accent);color:#fff;padding:calc(.4rem + env(safe-area-inset-top)) .6rem .5rem}
+.kop{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+h1{font-size:1.2rem;margin:0;font-weight:800;line-height:1.15}
+.opties{background:rgba(255,255,255,.18);color:#fff;border:2px solid rgba(255,255,255,.7);border-radius:.6rem;font-size:.8rem;font-weight:700;padding:.25rem .6rem;min-height:2.2rem}
+.zoekrij{display:flex;gap:.4rem;margin-top:.4rem}
+.zoekrij input{flex:1;min-width:0;font-size:1.05rem;padding:.45rem .7rem;border-radius:.7rem;border:3px solid #fff;background:#fff;color:#000;-webkit-appearance:none;appearance:none}
+.zoekrij input::placeholder{color:#6d6560}
+.wis{display:none;background:#fff;color:var(--accent);border:0;border-radius:.7rem;font-weight:800;font-size:.9rem;padding:0 .8rem}
+.wis.aan{display:block}
+main{padding:.6rem .6rem 0;max-width:46rem;margin:0 auto}
+h2{font-size:1.25rem;margin:.9rem 0 .4rem;line-height:1.2}
+h3{font-size:1.05rem;margin:.6rem 0 .3rem}
+p{margin:.4rem 0}
+.tip{color:var(--sub);font-size:.85rem}
+.knop{display:block;width:100%;text-align:left;background:var(--kaart);border:3px solid var(--rand);border-radius:.8rem;padding:.7rem .9rem;margin:.45rem 0;font-weight:700;font-size:1rem;min-height:3.2rem;color:var(--txt)}
+.knop small{display:block;font-weight:400;color:var(--sub);font-size:.8rem}
+.knop.accent{background:var(--accent);border-color:var(--accent);color:#fff;text-align:center}
+.knop.groen{background:var(--goed);border-color:var(--goed);color:#fff;text-align:center}
+.knop.rand{text-align:center;border-color:var(--accent);color:var(--accent)}
+.knop[disabled]{opacity:.55;border-style:dashed;background:#eee;color:#333;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0}
+.chip{background:var(--kaart);border:3px solid var(--accent);color:var(--accent);border-radius:2rem;font-weight:700;font-size:.9rem;padding:.35rem .8rem;min-height:2.6rem}
+.terug{background:none;border:0;color:var(--blauw);font-weight:800;font-size:1rem;padding:.4rem 0;margin:.1rem 0}
+.gerecht{background:var(--kaart);border:3px solid var(--accent);border-radius:1rem;padding:.6rem .7rem .7rem;margin:.6rem 0}
+.gerecht>h2{margin:.1rem 0 .1rem;font-size:1.3rem}
+.cat{display:inline-block;background:#efe4d8;border-radius:.5rem;padding:.05rem .55rem;font-size:.75rem;font-weight:700;color:#4a2e1b}
+.drank{border-left:.6rem solid var(--kleur,#999);background:#faf5ee;border-radius:.6rem;padding:.4rem .6rem .5rem .6rem;margin:.55rem 0}
+.drank .nr{display:inline-block;background:var(--accent);color:#fff;border-radius:50%;width:1.5rem;height:1.5rem;line-height:1.5rem;text-align:center;font-weight:800;font-size:.85rem;margin-right:.35rem}
+.drank .type{font-size:.8rem;font-weight:800;color:#3a3430;text-transform:uppercase;letter-spacing:.03em}
+.drank .vb{display:block;font-size:1.12rem;font-weight:800;margin:.15rem 0 .1rem;line-height:1.2}
+.drank .rd{display:block;font-size:.95rem;color:#222}
+.av{display:inline-block;background:var(--goed);color:#fff;border-radius:.5rem;padding:0 .45rem;font-size:.7rem;font-weight:800;margin-left:.3rem;text-transform:none;letter-spacing:0}
+.dichtst{background:#fff3cd;border:3px solid #b58900;border-radius:.8rem;padding:.5rem .7rem;font-weight:700;margin:.5rem 0}
+.leeg{background:#fff;border:3px dashed var(--rand);border-radius:.8rem;padding:.6rem .8rem;margin:.6rem 0}
+.gang{margin-top:1rem}
+.gang>h2{background:var(--accent);color:#fff;border-radius:.6rem;padding:.2rem .6rem;margin:.9rem 0 .2rem}
+.menuitem{background:var(--kaart);border:3px solid var(--rand);border-radius:.9rem;padding:.5rem .6rem;margin:.5rem 0}
+.menuitem h3{margin:.1rem 0 .2rem;font-size:1.05rem}
+.menuitem .mini{margin:.3rem 0;padding:.25rem .5rem .3rem}
+.menuitem .mini .vb{font-size:1rem}
+.menuitem .mini .rd{font-size:.8rem}
+.rij{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.3rem}
+.rij select{flex:1 1 100%;min-width:0;font-size:.85rem;font-weight:700;padding:.3rem .4rem;border:3px solid var(--rand);border-radius:.6rem;background:#fff;min-height:2.6rem}
+.rij button{flex:1 1 100%;font-size:.85rem;font-weight:800;padding:.3rem .7rem;border-radius:.6rem;border:3px solid #a33;background:#fff;color:#a33;min-height:2.6rem}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:#fff;border-top:3px solid var(--accent);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs a{position:relative;flex:1 1 0;text-align:center;text-decoration:none;color:var(--txt);font-weight:800;font-size:.85rem;padding:.55rem .1rem .5rem;line-height:1.15;min-height:3.4rem;display:flex;align-items:center;justify-content:center}
+nav.tabs a.actief{background:var(--accent);color:#fff}
+.teller{position:absolute;top:.15rem;right:.3rem;background:#fff;color:var(--accent);border:2px solid var(--accent);border-radius:1rem;min-width:1.4rem;line-height:1.1rem;padding:0 .25rem;font-size:.65rem}.teller.nul{display:none}
+nav.tabs a.actief .teller{border-color:#fff}
+.maat{display:flex;gap:.4rem;flex-wrap:wrap}
+.maat button{flex:1 1 30%;min-height:3rem;font-weight:800;border:3px solid var(--accent);border-radius:.7rem;background:#fff;color:var(--accent);font-size:.85rem}
+.maat button.aan{background:var(--accent);color:#fff}
+input.uit{width:100%;font-size:1rem;padding:.5rem;border:3px dashed var(--rand);border-radius:.6rem;background:#eee}
+</style>
+</head>
+<body>
+<header>
+  <div class="kop"><h1>Wat drink ik erbij?</h1><button class="opties" id="optiesknop" type="button">Opties</button></div>
+  <div class="zoekrij">
+    <input id="zoek" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Gerecht of ingrediënt" aria-label="Zoek een gerecht of ingrediënt">
+    <button class="wis" id="wis" type="button" aria-label="Zoekvak leegmaken">Wis</button>
+  </div>
+</header>
+<main id="main"></main>
+<nav class="tabs" aria-label="Hoofdmenu">
+  <a href="#/" id="tab-zoek">Zoeken</a>
+  <a href="#/bladeren" id="tab-blader">Bladeren</a>
+  <a href="#/menu" id="tab-menu">Mijn menu<span class="teller" id="teller">0</span></a>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>
