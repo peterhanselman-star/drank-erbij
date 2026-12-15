@@ -138,7 +138,7 @@ function gerechtHtml(g) {
     jouwErvaringHtml(ervaringenVoorGerecht(g.id)) +
     g.top3.map(function (d, i) { return drankHtml(d, i, false); }).join('') +
     '<button class="knop ' + (ja ? 'rand' : 'groen') + '" data-menu="' + esc(g.id) + '" type="button">' + (ja ? 'In mijn menu (tik om te verwijderen)' : '+ Zet in mijn menu') + '</button>' +
-    '<button class="knop ervknop" type="button" data-ervnieuw-id="' + esc(g.id) + '">Mijn ervaring toevoegen</button></section>';
+    '<button class="knop ervknop" type="button" data-ervnieuw-id="' + esc(g.id) + '">Mijn ervaring toevoegen</button>' + kloptNietKnop() + '</section>';
 }
 function altHtml(lijst) {
   return '<div class="chips">' + lijst.map(function (r) { return '<button class="chip" type="button" data-open="' + esc(r.g.id) + '">' + esc(r.g.naam) + '</button>'; }).join('') + '</div>';
@@ -176,19 +176,19 @@ function viewZoek(q) {
     if (lijstExact && !r.exact) return false;           /* exacte lijstmatch wint van een vage eigen match */
     return r.score >= GOED && (!best || r.score >= best.score || best.score < GOED);
   });
-  if (eigenGoed.length && (!best || best.score < GOED) && !lijstExact) { eigenGoed.slice(0, 3).forEach(function (r) { html += eigenGerechtHtml(r.eigen); }); main.innerHTML = html; return; }
+  if (eigenGoed.length && (!best || best.score < GOED) && !lijstExact) { eigenGoed.slice(0, 3).forEach(function (r) { html += eigenGerechtHtml(r.eigen); }); main.innerHTML = html; toonMeldBevestiging(); return; }
   eigenGoed.slice(0, 3).forEach(function (r) { html += eigenGerechtHtml(r.eigen); });
   if (!best || best.score < 35) {
     if (eigenGoed.length) { main.innerHTML = html; return; }
     if (ebest && ebest.score >= MIN_ALT) {
-      html += '<div class="dichtst">Dichtstbijzijnde eigen gerecht: ' + esc(ebest.eigen.naam) + '</div>' + eigenGerechtHtml(ebest.eigen) + toevoegEigenKnop(q);
+      html += '<div class="dichtst">Dichtstbijzijnde eigen gerecht: ' + esc(ebest.eigen.naam) + '</div>' + eigenGerechtHtml(ebest.eigen) + toevoegEigenKnop(q) + kloptNietKnop();
       main.innerHTML = html;
       return;
     }
     html += '<div class="leeg"><h2>Niets gevonden voor "' + esc(q) + '"</h2><p>Probeer een korter woord, bijvoorbeeld "kip" in plaats van "kip met honing en tijm". Of kijk bij Bladeren.</p>';
     var alt0 = res.filter(function (r) { return r.score >= MIN_ALT - 10; }).slice(0, 3);
     if (alt0.length) html += '<h3>Misschien bedoel je:</h3>' + altHtml(alt0);
-    html += '<button class="knop rand" type="button" data-nav="#/bladeren">Bladeren per soort</button></div>' + toevoegEigenKnop(q) + aiKnopHtml();
+    html += '<button class="knop rand" type="button" data-nav="#/bladeren">Bladeren per soort</button></div>' + toevoegEigenKnop(q) + kloptNietKnop() + aiKnopHtml();
   } else if (best.score >= GOED) {
     html += gerechtHtml(best.g);
     var alt = res.slice(1).filter(function (r) { return r.score >= 70; }).slice(0, 3);
@@ -199,7 +199,7 @@ function viewZoek(q) {
     html += gerechtHtml(best.g);
     var alt2 = res.slice(1).filter(function (r) { return r.score >= MIN_ALT - 10; }).slice(0, 3);
     if (alt2.length) html += '<h3>Of bedoel je:</h3>' + altHtml(alt2);
-    html += toevoegEigenKnop(q) + aiKnopHtml();
+    html += toevoegEigenKnop(q) + kloptNietKnop() + aiKnopHtml();
   }
   main.innerHTML = html;
 }
@@ -270,6 +270,7 @@ function viewOpties() {
     '<h3>Vraag het de AI (komt later)</h3><p class="tip">In een volgende versie vul je hier je eigen AI-sleutel in. Die blijft alleen op dit toestel staan en komt nooit in de app zelf.</p>' +
     '<input class="uit" type="text" disabled value="Nog niet beschikbaar" aria-label="AI-sleutel, nog niet beschikbaar">' +
     '<h3>Mijn ervaringen bewaren</h3><p class="tip">Je ervaringen staan alleen op dit toestel. Bewaar ze af en toe, dan raken ze niet kwijt.</p>' + backupKnoppenHtml() +
+    meldingenSectieHtml() +
     '<h3>Over deze app</h3><p class="tip">' + DATA.gerechten.length + ' gerechten en ingrediënten. De adviezen zijn algemene sommelierregels en bedoeld als inspiratie, niet als wet.</p>';
 }
 
@@ -362,7 +363,7 @@ function eigenGerechtHtml(gr) {
   return '<section class="gerecht eigen" aria-label="' + esc(gr.naam) + '"><span class="cat eigen">Eigen gerecht</span><h2>' + esc(gr.naam) + '</h2>' +
     jouwErvaringHtml(gr.ervaringen.slice().sort(nieuwsteEerst)) +
     '<p class="tip">Dit gerecht staat niet in de lijst van de app. Je eigen ervaringen staan hierboven.</p>' +
-    '<button class="knop accent" type="button" data-ervnieuw-naam="' + esc(gr.naam) + '">Mijn ervaring toevoegen</button></section>';
+    '<button class="knop accent" type="button" data-ervnieuw-naam="' + esc(gr.naam) + '">Mijn ervaring toevoegen</button>' + kloptNietKnop() + '</section>';
 }
 function toevoegEigenKnop(q) {
   return '<button class="knop accent" type="button" data-ervnieuw-naam="' + esc(q) + '">Mijn ervaring toevoegen voor "' + esc(q) + '"</button>';
@@ -487,7 +488,7 @@ function backupKnoppenHtml() {
     '<button class="knop rand" type="button" data-terugzet="1">Zet ervaringen terug<small>Uit een bestand of geplakte tekst</small></button>' +
     '<p class="tip" id="backupmelding" role="status"></p>';
 }
-function exportObject() { return { app: 'Wat drink ik erbij?', soort: 'ervaringen', versie: 2, gemaakt: new Date().toISOString(), ervaringen: ervaringen() }; }
+function exportObject() { return { app: 'Wat drink ik erbij?', soort: 'ervaringen', versie: 3, gemaakt: new Date().toISOString(), ervaringen: ervaringen(), meldingen: meldingen() }; }
 function melding(t) { var m = document.getElementById('backupmelding'); if (m) m.textContent = t; else alert(t); }
 function downloadBestand(naam, tekst) {
   var blob = new Blob([tekst], { type: 'application/json' });
@@ -497,7 +498,7 @@ function downloadBestand(naam, tekst) {
 }
 function bewaarBestand() {
   var lijst = ervaringen();
-  if (!lijst.length) { melding('Er zijn nog geen ervaringen om te bewaren.'); return; }
+  if (!lijst.length && !meldingen().length) { melding('Er zijn nog geen ervaringen om te bewaren.'); return; }
   var tekst = JSON.stringify(exportObject(), null, 1);
   var naam = 'drank-erbij-ervaringen-' + vandaag() + '.json';
   var bestand = null;
@@ -511,7 +512,7 @@ function bewaarBestand() {
 }
 function kopieerTekst() {
   var lijst = ervaringen();
-  if (!lijst.length) { melding('Er zijn nog geen ervaringen om te kopiëren.'); return; }
+  if (!lijst.length && !meldingen().length) { melding('Er zijn nog geen ervaringen om te kopiëren.'); return; }
   var tekst = JSON.stringify(exportObject());
   function toonTekst() {
     var oud = document.getElementById('kopievlak'); if (oud) oud.parentNode.removeChild(oud);
@@ -528,7 +529,9 @@ function parseErvaringen(tekst) {
   var d;
   try { d = JSON.parse(String(tekst || '').trim()); } catch (e) { return { fout: 'Dit is geen geldige tekst met ervaringen.' }; }
   var lijst = Array.isArray(d) ? d : (d && Array.isArray(d.ervaringen) ? d.ervaringen : null);
-  if (!lijst) return { fout: 'Hier staan geen ervaringen in.' };
+  var meldLijst = (!Array.isArray(d) && d && Array.isArray(d.meldingen)) ? d.meldingen : null;
+  if (!lijst && !meldLijst) return { fout: 'Hier staan geen ervaringen in.' };
+  if (!lijst) lijst = [];
   var goed = [];
   lijst.forEach(function (e) {
     if (!e || typeof e !== 'object') return;
@@ -542,7 +545,9 @@ function parseErvaringen(tekst) {
       gemaakt: typeof e.gemaakt === 'number' ? e.gemaakt : Date.now(), gewijzigd: typeof e.gewijzigd === 'number' ? e.gewijzigd : undefined
     });
   });
-  return { lijst: goed, overgeslagen: lijst.length - goed.length };
+  var meldGoed = [];
+  if (meldLijst) meldLijst.forEach(function (m) { var s = schoneMelding(m); if (s) meldGoed.push(s); });
+  return { lijst: goed, overgeslagen: lijst.length - goed.length, meldingen: meldGoed, meldingenOvergeslagen: meldLijst ? meldLijst.length - meldGoed.length : 0 };
 }
 function dubbelSleutel(e) { return [norm(e.gerecht), norm(e.drank), e.oordeel, norm(e.notitie || ''), e.datum].join('|'); }
 function voegSamen(nieuw) {
@@ -559,9 +564,11 @@ function voegSamen(nieuw) {
 function verwerkTerugzetTekst(tekst) {
   var r = parseErvaringen(tekst);
   if (r.fout) { melding(r.fout); return; }
-  if (!r.lijst.length) { melding('Er zijn geen bruikbare ervaringen gevonden.'); return; }
+  if (!r.lijst.length && !(r.meldingen && r.meldingen.length)) { melding('Er zijn geen bruikbare ervaringen gevonden.'); return; }
   var s = voegSamen(r.lijst);
+  var meldNieuw = voegMeldingenSamen(r.meldingen || []);
   var t = s.toegevoegd + ' ervaring' + (s.toegevoegd === 1 ? '' : 'en') + ' toegevoegd, ' + s.dubbel + ' dubbel' + (s.dubbel === 1 ? '' : 'e') + ' overgeslagen.';
+  if (r.meldingen && r.meldingen.length) t += ' Daarnaast ' + meldNieuw + ' melding' + (meldNieuw === 1 ? '' : 'en') + ' toegevoegd.';
   if (r.overgeslagen) t += ' ' + r.overgeslagen + ' ' + (r.overgeslagen === 1 ? 'regel was' : 'regels waren') + ' niet leesbaar.';
   if (location.hash.indexOf('#/ervaringen') === 0) { viewErvaringen(); } else if (location.hash.indexOf('#/opties') === 0) { viewOpties(); }
   melding(t);
@@ -573,6 +580,180 @@ function viewTerugzetten() {
     '<label class="knop accent" style="display:block">Kies een bestand<input type="file" id="terugbestand" accept=".json,application/json,text/plain" style="display:block;width:100%;margin-top:.4rem;font-size:.8rem"></label>' +
     '<h3>Of plak de tekst</h3><textarea id="terugtekst" rows="5" style="width:100%;font-size:.8rem" placeholder="Plak hier de tekst"></textarea>' +
     '<button class="knop groen" type="button" data-plak="1">Zet geplakte tekst terug</button><p class="tip" id="backupmelding" role="status"></p>';
+}
+
+
+/* ===== v5: meldingen ("Klopt niet") =====
+   Peter meldt wat niet klopt en stuurt het zelf naar de Ontwikkelaar. De app leert hier NIETS van en past niets automatisch aan. */
+var APP_VERSIE = 'v5';
+var MK = 'drankErbij.meldingen';
+var PROBLEMEN = [['gerecht', 'Verkeerd gerecht'], ['drank', 'Raar drankadvies'], ['ontbreekt', 'Gerecht ontbreekt']];
+function probleemNaam(k) { for (var i = 0; i < PROBLEMEN.length; i++) if (PROBLEMEN[i][0] === k) return PROBLEMEN[i][1]; return k; }
+function meldingen() {
+  var l = lees(MK, []);
+  return Array.isArray(l) ? l.filter(function (m) { return m && typeof m === 'object'; }) : [];
+}
+function bewaarMeldingen(l) { schrijf(MK, l); }
+
+/* Wat staat er nu op het scherm? Dat gaat mee in de melding. */
+function huidigeZoekterm() {
+  var h = location.hash || '';
+  if (h.indexOf('#/zoek/') === 0) { try { return decodeURIComponent(h.slice(7)); } catch (e) { return h.slice(7); } }
+  return (zoekveld.value || '').trim();
+}
+function huidigeResultaten() {
+  var uit = [];
+  var kaarten = main.querySelectorAll('.gerecht');
+  for (var i = 0; i < kaarten.length; i++) {
+    var h2 = kaarten[i].querySelector('h2');
+    var dr = kaarten[i].querySelectorAll('.drank .vb');
+    var d = [];
+    for (var j = 0; j < dr.length; j++) d.push(dr[j].textContent.trim());
+    uit.push({ naam: h2 ? h2.textContent.trim() : '', eigen: kaarten[i].classList.contains('eigen'), dranken: d });
+  }
+  return uit;
+}
+function kloptNietKnop() { return '<button class="knop kloptniet" type="button" data-kloptniet="1">Klopt niet</button>'; }
+
+var MELD = null; /* { zoek, resultaten, probleem, tekst, terug } */
+function startMelding() {
+  var terug = location.hash || '#/';
+  if (terug.indexOf('#/melding') === 0) terug = '#/';
+  MELD = { zoek: huidigeZoekterm(), resultaten: huidigeResultaten(), probleem: '', tekst: '', terug: terug };
+  if (location.hash === '#/melding') route(); else location.hash = '#/melding';
+}
+function resultaatTekst(r) {
+  var t = r.naam + (r.eigen ? ' (eigen gerecht)' : '');
+  if (r.dranken && r.dranken.length) t += ': ' + r.dranken.join(', ');
+  return t;
+}
+function meldingFormHtml() {
+  var m = MELD;
+  var res = m.resultaten.length ? m.resultaten.map(function (r) { return '<div class="meldsamenvatting">' + esc(resultaatTekst(r)) + '</div>'; }).join('') : '<div class="meldsamenvatting">Niets gevonden</div>';
+  return '<button class="terug" type="button" data-meldannuleer="1">&larr; Annuleren</button><h2>Klopt niet</h2>' +
+    '<p class="tip">Vertel wat er niet klopt. De melding wordt op dit toestel bewaard. Daarna kun je hem bij Opties naar de Ontwikkelaar sturen.</p>' +
+    '<div class="meldblok"><span class="meldlabel">Je zocht</span><div class="meldwaarde">' + esc(m.zoek || '(niets)') + '</div>' +
+    '<span class="meldlabel">De app liet zien</span>' + res + '</div>' +
+    '<div class="veld"><span id="lbl-probleem">Wat is er aan de hand?</span><div class="oordelen" role="group" aria-labelledby="lbl-probleem">' +
+    PROBLEMEN.map(function (p) {
+      return '<button type="button" class="probleemknop' + (m.probleem === p[0] ? ' aan' : '') + '" data-probleem="' + p[0] + '" aria-pressed="' + (m.probleem === p[0]) + '">' + esc(p[1]) + '</button>';
+    }).join('') + '</div></div>' +
+    '<label class="veld"><span>Toelichting (mag leeg blijven)</span><textarea id="m-tekst" maxlength="400" rows="3" placeholder="bijvoorbeeld: konijn gaf haas">' + esc(m.tekst) + '</textarea></label>' +
+    '<p class="fout" id="m-fout" role="alert"></p>' +
+    '<button class="knop groen" type="button" data-meldbewaar="1">Melding opslaan</button>' +
+    '<button class="knop rand" type="button" data-meldannuleer="1">Annuleren</button>';
+}
+function viewMelding() {
+  setTabs('');
+  if (!MELD) { location.hash = '#/'; return; }
+  main.innerHTML = meldingFormHtml();
+}
+function leesMeldTekst() { var t = document.getElementById('m-tekst'); if (t && MELD) MELD.tekst = t.value; }
+function annuleerMelding() { var t = (MELD && MELD.terug) || '#/'; MELD = null; if (location.hash === t) route(); else location.hash = t; }
+function bewaarMelding() {
+  leesMeldTekst();
+  if (!MELD.probleem) { document.getElementById('m-fout').textContent = 'Kies eerst wat er aan de hand is.'; return; }
+  var l = meldingen();
+  l.push({ id: nieuwId(), zoek: MELD.zoek, resultaten: MELD.resultaten, probleem: MELD.probleem, tekst: MELD.tekst.trim(), datum: vandaag(), versie: APP_VERSIE, gemaakt: Date.now() });
+  bewaarMeldingen(l);
+  var t = MELD.terug; MELD = null;
+  MELD_BEVESTIGD = true;
+  if (location.hash === t) route(); else location.hash = t;
+}
+var MELD_BEVESTIGD = false;
+function toonMeldBevestiging() {
+  if (!MELD_BEVESTIGD) return;
+  MELD_BEVESTIGD = false;
+  var d = document.createElement('div');
+  d.className = 'bevestiging'; d.id = 'meldbevestiging'; d.setAttribute('role', 'status');
+  d.innerHTML = '✓ Bedankt! Je melding is bewaard. Je vindt hem bij Opties, onder Meldingen.';
+  main.insertBefore(d, main.firstChild);
+}
+
+/* Lijst onder Opties */
+function meldingRegelHtml(m, i) {
+  var res = (m.resultaten && m.resultaten.length) ? m.resultaten.map(resultaatTekst).join(' | ') : 'Niets gevonden';
+  return '<div class="melditem"><div class="meldnr">' + (i + 1) + '. ' + esc(probleemNaam(m.probleem)) + '</div>' +
+    '<div><strong>Gezocht:</strong> ' + esc(m.zoek || '(niets)') + '</div>' +
+    '<div><strong>App liet zien:</strong> ' + esc(res) + '</div>' +
+    (m.tekst ? '<div><strong>Toelichting:</strong> ' + esc(m.tekst) + '</div>' : '') +
+    '<div class="ervdatum">' + esc(datumTekst(m.datum)) + (m.versie ? ' · app ' + esc(m.versie) : '') + '</div>' +
+    '<div class="ervknoppen"><button type="button" class="klein weg" data-meldweg="' + esc(m.id) + '">Verwijder</button></div></div>';
+}
+function meldingenSectieHtml() {
+  var l = meldingen();
+  var html = '<h3>Meldingen (' + l.length + ')</h3>';
+  if (!l.length) return html + '<p class="tip">Je hebt nog geen meldingen. Tik bij een resultaat op "Klopt niet" als er iets niet klopt.</p>';
+  html += '<p class="tip">Dit zijn je meldingen. Stuur ze naar de Ontwikkelaar, dan past hij de app aan.</p>';
+  html += '<button class="knop accent" type="button" data-meldstuur="1">Stuur naar Ontwikkelaar</button>';
+  html += l.map(meldingRegelHtml).join('');
+  html += '<button class="knop rand" type="button" data-meldallesweg="1">Alles wissen</button>';
+  html += '<p class="tip" id="meldmelding" role="status"></p>';
+  return html;
+}
+function meldingenTekst() {
+  var l = meldingen();
+  var uit = ['Meldingen uit "Wat drink ik erbij?" (app ' + APP_VERSIE + ')'];
+  l.forEach(function (m, i) {
+    var res = (m.resultaten && m.resultaten.length) ? m.resultaten.map(resultaatTekst).join(' | ') : 'Niets gevonden';
+    uit.push('', (i + 1) + '. ' + probleemNaam(m.probleem), 'Gezocht: ' + (m.zoek || '(niets)'), 'App liet zien: ' + res);
+    if (m.tekst) uit.push('Toelichting: ' + m.tekst);
+    uit.push('Datum: ' + datumTekst(m.datum) + (m.versie ? ' (app ' + m.versie + ')' : ''));
+  });
+  return uit.join('\n');
+}
+function meldStatus(t) { var s = document.getElementById('meldmelding'); if (s) s.textContent = t; }
+function naVersturen() {
+  if (meldingen().length && confirm('Meldingen wissen?')) { bewaarMeldingen([]); viewOpties(); meldStatus('De meldingen zijn gewist.'); }
+}
+function stuurMeldingen() {
+  var l = meldingen();
+  if (!l.length) { meldStatus('Er zijn geen meldingen om te sturen.'); return; }
+  var tekst = meldingenTekst();
+  if (navigator.share) {
+    navigator.share({ text: tekst }).then(function () { naVersturen(); }, function (err) {
+      if (err && err.name === 'AbortError') return;
+      kopieerMeldingen(tekst);
+    });
+  } else kopieerMeldingen(tekst);
+}
+function kopieerMeldingen(tekst) {
+  function gelukt() { meldStatus('Gekopieerd, plak het in de chat bij Ontwikkelaar'); naVersturen(); }
+  function mislukt() {
+    var oud = document.getElementById('meldkopievlak'); if (oud) oud.parentNode.removeChild(oud);
+    var d = document.createElement('div'); d.id = 'meldkopievlak';
+    d.innerHTML = '<p>Kopiëren lukte niet. Kopieer deze tekst zelf en plak hem in de chat bij Ontwikkelaar:</p><textarea rows="8" readonly style="width:100%;font-size:.75rem">' + esc(tekst) + '</textarea>';
+    var s = document.getElementById('meldmelding'); if (s) s.parentNode.insertBefore(d, s);
+    var ta = d.querySelector('textarea'); ta.focus(); ta.select();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tekst).then(gelukt, mislukt); else mislukt();
+}
+
+/* Meldingen in de back-up */
+function schoneMelding(m) {
+  if (!m || typeof m !== 'object') return null;
+  var probleem = '';
+  PROBLEMEN.forEach(function (p) { if (m.probleem === p[0]) probleem = p[0]; });
+  if (!probleem) return null;
+  var res = [];
+  if (Array.isArray(m.resultaten)) m.resultaten.forEach(function (r) {
+    if (r && typeof r.naam === 'string') res.push({ naam: r.naam.slice(0, 120), eigen: !!r.eigen, dranken: Array.isArray(r.dranken) ? r.dranken.filter(function (d) { return typeof d === 'string'; }).slice(0, 5).map(function (d) { return d.slice(0, 160); }) : [] });
+  });
+  return { id: typeof m.id === 'string' && m.id ? m.id.slice(0, 40) : nieuwId(), zoek: typeof m.zoek === 'string' ? m.zoek.slice(0, 120) : '', resultaten: res, probleem: probleem,
+    tekst: typeof m.tekst === 'string' ? m.tekst.slice(0, 400) : '', datum: /^\d{4}-\d{2}-\d{2}/.test(String(m.datum || '')) ? String(m.datum).slice(0, 10) : vandaag(),
+    versie: typeof m.versie === 'string' ? m.versie.slice(0, 10) : '', gemaakt: typeof m.gemaakt === 'number' ? m.gemaakt : Date.now() };
+}
+function meldDubbelSleutel(m) { return [norm(m.zoek || ''), m.probleem, norm(m.tekst || ''), m.datum, (m.resultaten || []).map(function (r) { return norm(r.naam); }).join(',')].join('|'); }
+function voegMeldingenSamen(nieuw) {
+  var huidig = meldingen(), ids = {}, sleutels = {}, toegevoegd = 0;
+  huidig.forEach(function (m) { ids[m.id] = 1; sleutels[meldDubbelSleutel(m)] = 1; });
+  nieuw.forEach(function (m) {
+    var s = meldDubbelSleutel(m);
+    if (ids[m.id] || sleutels[s]) return;
+    huidig.push(m); ids[m.id] = 1; sleutels[s] = 1; toegevoegd++;
+  });
+  bewaarMeldingen(huidig);
+  return toegevoegd;
 }
 
 /* ---------- Routes ---------- */
@@ -589,8 +770,10 @@ function route() {
   else if (p[1] === 'ervaringen') { viewErvaringen(); }
   else if (p[1] === 'ervaring') { viewForm(); }
   else if (p[1] === 'terugzetten') { viewTerugzetten(); }
+  else if (p[1] === 'melding') { viewMelding(); }
   else { if (zoekveld.value) { zoekveld.value = ''; } wisknop.className = 'wis'; viewHome(); }
   if (p[1] !== 'zoek') { if (zoekveld.value && p[1] !== 'gerecht') { zoekveld.value = ''; } wisknop.className = zoekveld.value ? 'wis aan' : 'wis'; }
+  toonMeldBevestiging();
   window.scrollTo(0, 0);
 }
 var timer = null;
@@ -611,7 +794,7 @@ document.getElementById('optiesknop').addEventListener('click', function () { lo
 window.addEventListener('hashchange', route);
 
 main.addEventListener('click', function (e) {
-  var t = e.target; while (t && t !== main && !(t.getAttribute && (t.hasAttribute('data-menu') || t.hasAttribute('data-open') || t.hasAttribute('data-zoek') || t.hasAttribute('data-nav') || t.hasAttribute('data-cat') || t.hasAttribute('data-terug') || t.hasAttribute('data-weg') || t.hasAttribute('data-deel') || t.hasAttribute('data-leeg') || t.hasAttribute('data-maat') || t.hasAttribute('data-ervnieuw-id') || t.hasAttribute('data-ervnieuw-naam') || t.hasAttribute('data-bewerk') || t.hasAttribute('data-ervweg') || t.hasAttribute('data-oordeel') || t.hasAttribute('data-bewaar') || t.hasAttribute('data-annuleer') || t.hasAttribute('data-filter') || t.hasAttribute('data-bewaarbestand') || t.hasAttribute('data-kopieer') || t.hasAttribute('data-terugzet') || t.hasAttribute('data-plak')))) t = t.parentNode;
+  var t = e.target; while (t && t !== main && !(t.getAttribute && (t.hasAttribute('data-menu') || t.hasAttribute('data-open') || t.hasAttribute('data-zoek') || t.hasAttribute('data-nav') || t.hasAttribute('data-cat') || t.hasAttribute('data-terug') || t.hasAttribute('data-weg') || t.hasAttribute('data-deel') || t.hasAttribute('data-leeg') || t.hasAttribute('data-maat') || t.hasAttribute('data-ervnieuw-id') || t.hasAttribute('data-ervnieuw-naam') || t.hasAttribute('data-bewerk') || t.hasAttribute('data-ervweg') || t.hasAttribute('data-oordeel') || t.hasAttribute('data-bewaar') || t.hasAttribute('data-annuleer') || t.hasAttribute('data-filter') || t.hasAttribute('data-bewaarbestand') || t.hasAttribute('data-kopieer') || t.hasAttribute('data-terugzet') || t.hasAttribute('data-plak') || t.hasAttribute('data-kloptniet') || t.hasAttribute('data-probleem') || t.hasAttribute('data-meldbewaar') || t.hasAttribute('data-meldannuleer') || t.hasAttribute('data-meldweg') || t.hasAttribute('data-meldallesweg') || t.hasAttribute('data-meldstuur')))) t = t.parentNode;
   if (!t || t === main) return;
   var a = function (k) { return t.getAttribute(k); };
   if (t.hasAttribute('data-menu')) {
@@ -648,6 +831,20 @@ main.addEventListener('click', function (e) {
   } else if (t.hasAttribute('data-kopieer')) { kopieerTekst();
   } else if (t.hasAttribute('data-terugzet')) { location.hash = '#/terugzetten';
   } else if (t.hasAttribute('data-plak')) { verwerkTerugzetTekst(document.getElementById('terugtekst').value);
+  } else if (t.hasAttribute('data-kloptniet')) { startMelding();
+  } else if (t.hasAttribute('data-probleem')) {
+    leesMeldTekst(); MELD.probleem = a('data-probleem');
+    var pk = main.querySelectorAll('[data-probleem]');
+    for (var pi = 0; pi < pk.length; pi++) { var pa = pk[pi].getAttribute('data-probleem') === MELD.probleem; pk[pi].classList.toggle('aan', pa); pk[pi].setAttribute('aria-pressed', String(pa)); }
+    document.getElementById('m-fout').textContent = '';
+  } else if (t.hasAttribute('data-meldbewaar')) { bewaarMelding();
+  } else if (t.hasAttribute('data-meldannuleer')) { annuleerMelding();
+  } else if (t.hasAttribute('data-meldweg')) {
+    var mw = a('data-meldweg');
+    if (confirm('Deze melding verwijderen?')) { bewaarMeldingen(meldingen().filter(function (m) { return m.id !== mw; })); viewOpties(); }
+  } else if (t.hasAttribute('data-meldallesweg')) {
+    if (meldingen().length && confirm('Weet je zeker dat je alle meldingen wilt wissen?')) { bewaarMeldingen([]); viewOpties(); }
+  } else if (t.hasAttribute('data-meldstuur')) { stuurMeldingen();
   } else if (t.hasAttribute('data-maat')) {
     var k = a('data-maat'); schrijf('drankErbij.tekst', k); document.documentElement.className = k === 'groot' ? '' : 'ts-' + k; viewOpties();
   }

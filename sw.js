@@ -1,5 +1,5 @@
 /* Wat drink ik erbij? service worker: app-bestanden offline beschikbaar; netwerk eerst, cache als terugval. */
-var CACHE = 'drank-erbij-v4';
+var CACHE = 'drank-erbij-v5';
 var BESTANDEN = ['./', 'index.html', 'app.js', 'data.json', 'manifest.json', 'apple-touch-icon-v1.png', 'icon-192-v1.png', 'icon-512-v1.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(BESTANDEN); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); })); self.clients.claim(); });
