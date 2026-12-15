@@ -133,8 +133,10 @@ function drankHtml(d, i, mini) {
 function gerechtHtml(g) {
   var ja = inMenu(g.id);
   return '<section class="gerecht" aria-label="' + esc(g.naam) + '"><span class="cat">' + esc(g.categorie) + '</span><h2>' + esc(g.naam) + '</h2>' +
+    jouwErvaringHtml(ervaringenVoorGerecht(g.id)) +
     g.top3.map(function (d, i) { return drankHtml(d, i, false); }).join('') +
-    '<button class="knop ' + (ja ? 'rand' : 'groen') + '" data-menu="' + esc(g.id) + '" type="button">' + (ja ? 'In mijn menu (tik om te verwijderen)' : '+ Zet in mijn menu') + '</button></section>';
+    '<button class="knop ' + (ja ? 'rand' : 'groen') + '" data-menu="' + esc(g.id) + '" type="button">' + (ja ? 'In mijn menu (tik om te verwijderen)' : '+ Zet in mijn menu') + '</button>' +
+    '<button class="knop ervknop" type="button" data-ervnieuw-id="' + esc(g.id) + '">Mijn ervaring toevoegen</button></section>';
 }
 function altHtml(lijst) {
   return '<div class="chips">' + lijst.map(function (r) { return '<button class="chip" type="button" data-open="' + esc(r.g.id) + '">' + esc(r.g.naam) + '</button>'; }).join('') + '</div>';
@@ -149,7 +151,7 @@ var zoekveld = document.getElementById('zoek');
 var wisknop = document.getElementById('wis');
 
 function setTabs(actief) {
-  ['zoek', 'blader', 'menu'].forEach(function (k) { document.getElementById('tab-' + k).className = (k === actief ? 'actief' : ''); });
+  ['zoek', 'blader', 'menu', 'ervaring'].forEach(function (k) { document.getElementById('tab-' + k).className = (k === actief ? 'actief' : ''); });
 }
 function viewHome() {
   setTabs('zoek');
@@ -164,21 +166,32 @@ function viewZoek(q) {
   setTabs('zoek');
   var res = zoek(q), html = '';
   var best = res[0];
+  var eigen = zoekEigen(q), ebest = eigen[0];
+  /* Eigen gerechten (niet in de lijst) met een goede match eerst tonen */
+  var eigenGoed = eigen.filter(function (r) { return r.score >= GOED && (!best || r.score >= best.score || best.score < GOED); });
+  eigenGoed.slice(0, 3).forEach(function (r) { html += eigenGerechtHtml(r.eigen); });
   if (!best || best.score < 35) {
+    if (eigenGoed.length) { main.innerHTML = html; return; }
+    if (ebest && ebest.score >= MIN_ALT) {
+      html += '<div class="dichtst">Dichtstbijzijnde eigen gerecht: ' + esc(ebest.eigen.naam) + '</div>' + eigenGerechtHtml(ebest.eigen) + toevoegEigenKnop(q);
+      main.innerHTML = html;
+      return;
+    }
     html += '<div class="leeg"><h2>Niets gevonden voor "' + esc(q) + '"</h2><p>Probeer een korter woord, bijvoorbeeld "kip" in plaats van "kip met honing en tijm". Of kijk bij Bladeren.</p>';
     var alt0 = res.filter(function (r) { return r.score >= MIN_ALT - 10; }).slice(0, 3);
     if (alt0.length) html += '<h3>Misschien bedoel je:</h3>' + altHtml(alt0);
-    html += '<button class="knop rand" type="button" data-nav="#/bladeren">Bladeren per soort</button></div>' + aiKnopHtml();
+    html += '<button class="knop rand" type="button" data-nav="#/bladeren">Bladeren per soort</button></div>' + toevoegEigenKnop(q) + aiKnopHtml();
   } else if (best.score >= GOED) {
     html += gerechtHtml(best.g);
     var alt = res.slice(1).filter(function (r) { return r.score >= 70; }).slice(0, 3);
     if (alt.length) html += '<h3>Misschien bedoel je ook:</h3>' + altHtml(alt);
   } else {
     html += '<div class="dichtst">Dichtstbijzijnde: ' + esc(best.g.naam) + '<br><span class="tip">Je zocht "' + esc(q) + '". Klopt dit niet? Tik op een van de andere mogelijkheden.</span></div>';
+    if (!eigenGoed.length && ebest && ebest.score >= MIN_ALT) html += eigenGerechtHtml(ebest.eigen);
     html += gerechtHtml(best.g);
     var alt2 = res.slice(1).filter(function (r) { return r.score >= MIN_ALT - 10; }).slice(0, 3);
     if (alt2.length) html += '<h3>Of bedoel je:</h3>' + altHtml(alt2);
-    html += aiKnopHtml();
+    html += toevoegEigenKnop(q) + aiKnopHtml();
   }
   main.innerHTML = html;
 }
@@ -210,6 +223,7 @@ function menuTekst() {
     out.push('', gg[1].toUpperCase());
     items.forEach(function (x) {
       var g = BYID[x.id]; out.push(g.naam);
+      ervaringenVoorGerecht(g.id).filter(function (e) { return e.oordeel === 'lekker'; }).forEach(function (e) { out.push('  Jouw ervaring: lekker met ' + e.drank); });
       g.top3.forEach(function (d, i) { out.push('  ' + (i + 1) + '. ' + d.voorbeeld + ' - ' + d.reden); });
     });
   });
@@ -228,7 +242,9 @@ function viewMenu() {
     html += '<div class="gang"><h2>' + esc(gg[1]) + '</h2>';
     items.forEach(function (x) {
       var g = BYID[x.id];
-      html += '<div class="menuitem"><h3>' + esc(g.naam) + '</h3>' + g.top3.map(function (d, i) { return drankHtml(d, i, true); }).join('') +
+      var lekker = ervaringenVoorGerecht(g.id).filter(function (e) { return e.oordeel === 'lekker'; });
+      var lekkerHtml = lekker.length ? '<div class="menulekker"><strong>👍 Jouw ervaring: lekker met</strong>' + lekker.map(function (e) { return '<div>' + esc(e.drank) + (e.notitie ? ' <span class="tip">(' + esc(e.notitie) + ')</span>' : '') + '</div>'; }).join('') + '</div>' : '';
+      html += '<div class="menuitem"><h3>' + esc(g.naam) + '</h3>' + lekkerHtml + g.top3.map(function (d, i) { return drankHtml(d, i, true); }).join('') +
         '<div class="rij"><select data-gang="' + esc(g.id) + '" aria-label="Gang voor ' + esc(g.naam) + '">' +
         GANGEN.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === x.gang ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') +
         '</select><button type="button" data-weg="' + esc(g.id) + '">Haal weg</button></div></div>';
@@ -245,7 +261,305 @@ function viewOpties() {
   main.innerHTML = '<button class="terug" type="button" data-nav="#/">&larr; Terug</button><h2>Opties</h2><h3>Lettergrootte</h3><div class="maat">' + b('groot', 'Groot') + b('extra', 'Extra groot') + b('enorm', 'Enorm') + '</div>' +
     '<h3>Vraag het de AI (komt later)</h3><p class="tip">In een volgende versie vul je hier je eigen AI-sleutel in. Die blijft alleen op dit toestel staan en komt nooit in de app zelf.</p>' +
     '<input class="uit" type="text" disabled value="Nog niet beschikbaar" aria-label="AI-sleutel, nog niet beschikbaar">' +
+    '<h3>Mijn ervaringen bewaren</h3><p class="tip">Je ervaringen staan alleen op dit toestel. Bewaar ze af en toe, dan raken ze niet kwijt.</p>' + backupKnoppenHtml() +
     '<h3>Over deze app</h3><p class="tip">' + DATA.gerechten.length + ' gerechten en ingrediënten. De adviezen zijn algemene sommelierregels en bedoeld als inspiratie, niet als wet.</p>';
+}
+
+
+/* ===== v2: eigen smaakervaringen ===== */
+var EK = 'drankErbij.ervaringen';
+var OORDEEL = {
+  lekker: { label: 'Lekker', icoon: '👍', kleur: '#1f6b3f', bg: '#e3f3e8' },
+  gaatwel: { label: 'Gaat wel', icoon: '👌', kleur: '#8a5a00', bg: '#fff1d6' },
+  nietlekker: { label: 'Niet lekker', icoon: '👎', kleur: '#a3241c', bg: '#fbe3e1' }
+};
+var OORDEEL_VOLGORDE = ['lekker', 'gaatwel', 'nietlekker'];
+function ervaringen() {
+  var l = lees(EK, []);
+  return Array.isArray(l) ? l.filter(function (e) { return e && typeof e.gerecht === 'string' && typeof e.drank === 'string' && OORDEEL[e.oordeel]; }) : [];
+}
+function bewaarErvaringen(l) { schrijf(EK, l); }
+function nieuwId() { return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function vandaag() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+var MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+function datumTekst(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
+  if (!m) return '';
+  return (+m[3]) + ' ' + MAANDEN[+m[2] - 1] + ' ' + m[1];
+}
+/* Welk gerecht uit de lijst hoort bij een zelf getypte naam? Alleen bij een (vrijwel) exacte naam of synoniem. */
+function vindLijstGerecht(naam) {
+  var n = norm(naam);
+  if (!n) return null;
+  var nc = tokens(n).join('');
+  for (var i = 0; i < DATA.gerechten.length; i++) {
+    var g = DATA.gerechten[i];
+    var namen = [g.naam].concat(g.synoniemen);
+    for (var j = 0; j < namen.length; j++) {
+      var m = norm(namen[j]);
+      if (m === n || (nc.length >= 3 && tokens(m).join('') === nc)) return g;
+    }
+  }
+  return null;
+}
+function ervaringLijstId(e) { if (e.gerechtId && BYID[e.gerechtId]) return e.gerechtId; var g = vindLijstGerecht(e.gerecht); return g ? g.id : null; }
+function ervaringenVoorGerecht(id) {
+  return ervaringen().filter(function (e) { return ervaringLijstId(e) === id; }).sort(nieuwsteEerst);
+}
+function nieuwsteEerst(a, b) { return String(b.datum || '').localeCompare(String(a.datum || '')) || (b.gewijzigd || 0) - (a.gewijzigd || 0) || (b.gemaakt || 0) - (a.gemaakt || 0); }
+/* Eigen gerechten: ervaringen waarvan het gerecht niet in de lijst staat, gegroepeerd op naam. */
+function eigenGroepen() {
+  var groepen = {}, volgorde = [];
+  ervaringen().forEach(function (e) {
+    if (ervaringLijstId(e)) return;
+    var k = norm(e.gerecht);
+    if (!k) return;
+    if (!groepen[k]) { groepen[k] = { sleutel: k, naam: e.gerecht, ervaringen: [] }; volgorde.push(k); }
+    groepen[k].ervaringen.push(e);
+  });
+  return volgorde.map(function (k) { return groepen[k]; });
+}
+function zoekEigen(q) {
+  var qn = norm(q), qt = tokens(qn), qc = qt.join('');
+  if (!qc || qc.length < 2) return [];
+  var res = [];
+  eigenGroepen().forEach(function (gr) {
+    var n = norm(gr.naam), tk = tokens(n);
+    var s = scoreCand({ naam: true, n: n, tk: tk, cc: tk.join('') }, qn, qt, qc);
+    if (s >= 30) res.push({ eigen: gr, score: s });
+  });
+  res.sort(function (a, b) { return b.score - a.score; });
+  return res;
+}
+function oordeelBadge(o) { var x = OORDEEL[o]; return '<span class="oordeel o-' + o + '"><span aria-hidden="true">' + x.icoon + '</span> ' + esc(x.label) + '</span>'; }
+function ervaringRijHtml(e, toonGerecht) {
+  return '<div class="erv o-' + e.oordeel + '" data-bewerk="' + esc(e.id) + '" role="button" tabindex="0">' +
+    (toonGerecht ? '<div class="ervgerecht">' + esc(e.gerecht) + '</div>' : '') +
+    '<div class="ervdrank">' + esc(e.drank) + '</div>' + oordeelBadge(e.oordeel) +
+    (e.notitie ? '<div class="ervnotitie">' + esc(e.notitie) + '</div>' : '') +
+    '<div class="ervdatum">' + esc(datumTekst(e.datum)) + '</div>' +
+    '<div class="ervknoppen"><button type="button" class="klein" data-bewerk="' + esc(e.id) + '">Wijzig</button><button type="button" class="klein weg" data-ervweg="' + esc(e.id) + '">Verwijder</button></div></div>';
+}
+function jouwErvaringHtml(lijst, titel) {
+  if (!lijst.length) return '';
+  return '<section class="jouwerv" aria-label="Jouw ervaring"><h3 class="jouwkop">' + esc(titel || 'Jouw ervaring') + '</h3>' +
+    lijst.map(function (e) { return ervaringRijHtml(e, false); }).join('') + '</section>';
+}
+function eigenGerechtHtml(gr) {
+  return '<section class="gerecht eigen" aria-label="' + esc(gr.naam) + '"><span class="cat eigen">Eigen gerecht</span><h2>' + esc(gr.naam) + '</h2>' +
+    jouwErvaringHtml(gr.ervaringen.slice().sort(nieuwsteEerst)) +
+    '<p class="tip">Dit gerecht staat niet in de lijst van de app. Je eigen ervaringen staan hierboven.</p>' +
+    '<button class="knop accent" type="button" data-ervnieuw-naam="' + esc(gr.naam) + '">Mijn ervaring toevoegen</button></section>';
+}
+function toevoegEigenKnop(q) {
+  return '<button class="knop accent" type="button" data-ervnieuw-naam="' + esc(q) + '">Mijn ervaring toevoegen voor "' + esc(q) + '"</button>';
+}
+
+/* Formulier */
+var FORM = null; /* { id, gerecht, gerechtId, drank, oordeel, notitie, terug } */
+function formHtml() {
+  var f = FORM;
+  return '<button class="terug" type="button" data-annuleer="1">&larr; Annuleren</button><h2>' + (f.id ? 'Ervaring wijzigen' : 'Mijn ervaring toevoegen') + '</h2>' +
+    '<form id="ervform" autocomplete="off">' +
+    '<label class="veld"><span>Gerecht</span><input id="f-gerecht" type="text" maxlength="80" value="' + esc(f.gerecht) + '" placeholder="bijvoorbeeld spruitjes"></label>' +
+    '<label class="veld"><span>Drank</span><input id="f-drank" type="text" maxlength="80" value="' + esc(f.drank) + '" placeholder="bijvoorbeeld bier"></label>' +
+    '<div class="veld"><span id="lbl-oordeel">Hoe was het?</span><div class="oordelen" role="group" aria-labelledby="lbl-oordeel">' +
+    OORDEEL_VOLGORDE.map(function (o) {
+      var x = OORDEEL[o];
+      return '<button type="button" class="oordknop o-' + o + (f.oordeel === o ? ' aan' : '') + '" data-oordeel="' + o + '" aria-pressed="' + (f.oordeel === o) + '"><span class="ico" aria-hidden="true">' + x.icoon + '</span>' + esc(x.label) + '</button>';
+    }).join('') + '</div></div>' +
+    '<label class="veld"><span>Notitie (mag leeg blijven)</span><textarea id="f-notitie" maxlength="300" rows="3" placeholder="bijvoorbeeld: lekker bij spruitjes met spekjes">' + esc(f.notitie) + '</textarea></label>' +
+    '<p class="tip">Datum: ' + esc(datumTekst(f.datum)) + (f.id ? '' : ' (vandaag)') + '</p>' +
+    '<p class="fout" id="f-fout" role="alert"></p>' +
+    '<button class="knop groen" type="button" data-bewaar="1">Opslaan</button>' +
+    '<button class="knop rand" type="button" data-annuleer="1">Annuleren</button>' +
+    (f.id ? '<button class="knop" type="button" data-ervweg="' + esc(f.id) + '" style="text-align:center;border-color:#a33;color:#a33">Deze ervaring verwijderen</button>' : '') +
+    '</form>';
+}
+function leesForm() {
+  if (!FORM) return;
+  var g = document.getElementById('f-gerecht'), d = document.getElementById('f-drank'), n = document.getElementById('f-notitie');
+  if (g) FORM.gerecht = g.value;
+  if (d) FORM.drank = d.value;
+  if (n) FORM.notitie = n.value;
+}
+function terugNaForm() {
+  var t = (FORM && FORM.terug) || '#/ervaringen';
+  FORM = null;
+  if (location.hash === t) route(); else location.hash = t;
+}
+function startForm(opties) {
+  var terug = location.hash || '#/';
+  if (terug.indexOf('#/ervaring') === 0) terug = '#/ervaringen';
+  FORM = { id: null, gerecht: opties.gerecht || '', gerechtId: opties.gerechtId || null, drank: '', oordeel: '', notitie: '', datum: vandaag(), terug: terug };
+  if (opties.id) {
+    var e = ervaringen().filter(function (x) { return x.id === opties.id; })[0];
+    if (!e) { FORM = null; location.hash = '#/ervaringen'; return; }
+    FORM.id = e.id; FORM.gerecht = e.gerecht; FORM.gerechtId = e.gerechtId || null; FORM.drank = e.drank; FORM.oordeel = e.oordeel; FORM.notitie = e.notitie || ''; FORM.datum = e.datum;
+  }
+  if (location.hash === '#/ervaring') route(); else location.hash = '#/ervaring';
+}
+function bewaarForm() {
+  leesForm();
+  var f = FORM, fout = '';
+  var gerecht = f.gerecht.trim(), drank = f.drank.trim();
+  if (!gerecht) fout = 'Vul in welk gerecht het was.';
+  else if (!drank) fout = 'Vul in welke drank je erbij dronk.';
+  else if (!OORDEEL[f.oordeel]) fout = 'Kies hoe het was: Lekker, Gaat wel of Niet lekker.';
+  if (fout) { document.getElementById('f-fout').textContent = fout; return; }
+  var lijst = ervaringen();
+  var gekoppeld = vindLijstGerecht(gerecht);
+  var gerechtId = gekoppeld ? gekoppeld.id : null;
+  if (f.id) {
+    lijst.forEach(function (e) {
+      if (e.id === f.id) { e.gerecht = gerecht; e.gerechtId = gerechtId; e.drank = drank; e.oordeel = f.oordeel; e.notitie = f.notitie.trim(); e.gewijzigd = Date.now(); }
+    });
+  } else {
+    lijst.push({ id: nieuwId(), gerecht: gerecht, gerechtId: gerechtId, drank: drank, oordeel: f.oordeel, notitie: f.notitie.trim(), datum: f.datum || vandaag(), gemaakt: Date.now() });
+  }
+  bewaarErvaringen(lijst);
+  terugNaForm();
+}
+function verwijderErvaring(id) {
+  var e = ervaringen().filter(function (x) { return x.id === id; })[0];
+  if (!e) return false;
+  if (!confirm('Deze ervaring verwijderen?\n\n' + e.gerecht + ' met ' + e.drank)) return false;
+  bewaarErvaringen(ervaringen().filter(function (x) { return x.id !== id; }));
+  return true;
+}
+function viewForm() {
+  setTabs('');
+  if (!FORM) { location.hash = '#/ervaringen'; return; }
+  main.innerHTML = formHtml();
+}
+
+/* Mijn ervaringen (lijst) */
+var FILTER = 'alle';
+function viewErvaringen() {
+  setTabs('ervaring');
+  var alle = ervaringen();
+  var html = '<h2>Mijn ervaringen</h2>';
+  html += '<button class="knop accent" type="button" data-ervnieuw-naam="">+ Nieuwe ervaring toevoegen</button>';
+  if (!alle.length) {
+    html += '<div class="leeg"><p>Je hebt nog geen ervaringen opgeschreven.</p><p>Zoek een gerecht en tik op "Mijn ervaring toevoegen", of gebruik de knop hierboven.</p></div>';
+  } else {
+    var tel = { alle: alle.length, lekker: 0, gaatwel: 0, nietlekker: 0 };
+    alle.forEach(function (e) { tel[e.oordeel]++; });
+    html += '<div class="filters" role="group" aria-label="Filter op oordeel">' + [['alle', 'Alle']].concat(OORDEEL_VOLGORDE.map(function (o) { return [o, OORDEEL[o].icoon + ' ' + OORDEEL[o].label]; })).map(function (f) {
+      return '<button type="button" class="filter' + (FILTER === f[0] ? ' aan' : '') + (f[0] !== 'alle' ? ' o-' + f[0] : '') + '" data-filter="' + f[0] + '" aria-pressed="' + (FILTER === f[0]) + '">' + esc(f[1]) + ' (' + tel[f[0]] + ')</button>';
+    }).join('') + '</div>';
+    var lijst = alle.filter(function (e) { return FILTER === 'alle' || e.oordeel === FILTER; });
+    if (!lijst.length) html += '<div class="leeg"><p>Geen ervaringen met dit oordeel.</p></div>';
+    var groepen = {};
+    lijst.forEach(function (e) {
+      var lid = ervaringLijstId(e);
+      var naam = lid ? BYID[lid].naam : e.gerecht;
+      var k = lid ? 'id:' + lid : 'eigen:' + norm(e.gerecht);
+      if (!groepen[k]) groepen[k] = { naam: naam, eigen: !lid, items: [] };
+      groepen[k].items.push(e);
+    });
+    Object.keys(groepen).map(function (k) { return groepen[k]; }).sort(function (a, b) { return a.naam.localeCompare(b.naam, 'nl', { sensitivity: 'base' }); }).forEach(function (gr) {
+      html += '<div class="ervgroep"><h3 class="groepkop">' + esc(gr.naam) + (gr.eigen ? ' <span class="cat eigen">eigen gerecht</span>' : '') + '</h3>' +
+        gr.items.sort(nieuwsteEerst).map(function (e) { return ervaringRijHtml(e, norm(e.gerecht) !== norm(gr.naam)); }).join('') + '</div>';
+    });
+  }
+  html += '<h3>Bewaren en terugzetten</h3>' + backupKnoppenHtml();
+  main.innerHTML = html;
+}
+
+/* Bewaren / terugzetten */
+function backupKnoppenHtml() {
+  return '<button class="knop accent" type="button" data-bewaarbestand="1">Bewaar mijn ervaringen<small>Maak een bestand of deel het, bijvoorbeeld met jezelf via Berichten</small></button>' +
+    '<button class="knop rand" type="button" data-kopieer="1">Kopieer mijn ervaringen als tekst</button>' +
+    '<button class="knop rand" type="button" data-terugzet="1">Zet ervaringen terug<small>Uit een bestand of geplakte tekst</small></button>' +
+    '<p class="tip" id="backupmelding" role="status"></p>';
+}
+function exportObject() { return { app: 'Wat drink ik erbij?', soort: 'ervaringen', versie: 2, gemaakt: new Date().toISOString(), ervaringen: ervaringen() }; }
+function melding(t) { var m = document.getElementById('backupmelding'); if (m) m.textContent = t; else alert(t); }
+function downloadBestand(naam, tekst) {
+  var blob = new Blob([tekst], { type: 'application/json' });
+  var url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = naam; document.body.appendChild(a); a.click();
+  setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
+}
+function bewaarBestand() {
+  var lijst = ervaringen();
+  if (!lijst.length) { melding('Er zijn nog geen ervaringen om te bewaren.'); return; }
+  var tekst = JSON.stringify(exportObject(), null, 1);
+  var naam = 'drank-erbij-ervaringen-' + vandaag() + '.json';
+  var bestand = null;
+  try { bestand = new File([tekst], naam, { type: 'application/json' }); } catch (e) { bestand = null; }
+  if (bestand && navigator.share && navigator.canShare && navigator.canShare({ files: [bestand] })) {
+    navigator.share({ files: [bestand], title: 'Mijn ervaringen' }).then(function () { melding('Klaar. Bewaar het bestand op een veilige plek.'); }, function (err) {
+      if (err && err.name === 'AbortError') return;
+      downloadBestand(naam, tekst); melding('Het bestand is gedownload.');
+    });
+  } else { downloadBestand(naam, tekst); melding('Het bestand is gedownload: ' + naam); }
+}
+function kopieerTekst() {
+  var lijst = ervaringen();
+  if (!lijst.length) { melding('Er zijn nog geen ervaringen om te kopiëren.'); return; }
+  var tekst = JSON.stringify(exportObject());
+  function toonTekst() {
+    var oud = document.getElementById('kopievlak'); if (oud) oud.parentNode.removeChild(oud);
+    var d = document.createElement('div'); d.id = 'kopievlak';
+    d.innerHTML = '<p>Kopieer deze tekst en bewaar hem ergens:</p><textarea rows="6" readonly style="width:100%;font-size:.7rem">' + esc(tekst) + '</textarea>';
+    var m = document.getElementById('backupmelding'); m.parentNode.insertBefore(d, m);
+    var ta = d.querySelector('textarea'); ta.focus(); ta.select();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(tekst).then(function () { melding('De tekst is gekopieerd. Plak hem bijvoorbeeld in Notities.'); }, toonTekst);
+  } else toonTekst();
+}
+function parseErvaringen(tekst) {
+  var d;
+  try { d = JSON.parse(String(tekst || '').trim()); } catch (e) { return { fout: 'Dit is geen geldige tekst met ervaringen.' }; }
+  var lijst = Array.isArray(d) ? d : (d && Array.isArray(d.ervaringen) ? d.ervaringen : null);
+  if (!lijst) return { fout: 'Hier staan geen ervaringen in.' };
+  var goed = [];
+  lijst.forEach(function (e) {
+    if (!e || typeof e !== 'object') return;
+    var gerecht = typeof e.gerecht === 'string' ? e.gerecht.trim().slice(0, 80) : '';
+    var drank = typeof e.drank === 'string' ? e.drank.trim().slice(0, 80) : '';
+    if (!gerecht || !drank || !OORDEEL[e.oordeel]) return;
+    goed.push({
+      id: typeof e.id === 'string' && e.id ? e.id.slice(0, 40) : nieuwId(), gerecht: gerecht, gerechtId: typeof e.gerechtId === 'string' ? e.gerechtId : null,
+      drank: drank, oordeel: e.oordeel, notitie: typeof e.notitie === 'string' ? e.notitie.slice(0, 300) : '',
+      datum: /^\d{4}-\d{2}-\d{2}/.test(String(e.datum || '')) ? String(e.datum).slice(0, 10) : vandaag(),
+      gemaakt: typeof e.gemaakt === 'number' ? e.gemaakt : Date.now(), gewijzigd: typeof e.gewijzigd === 'number' ? e.gewijzigd : undefined
+    });
+  });
+  return { lijst: goed, overgeslagen: lijst.length - goed.length };
+}
+function dubbelSleutel(e) { return [norm(e.gerecht), norm(e.drank), e.oordeel, norm(e.notitie || ''), e.datum].join('|'); }
+function voegSamen(nieuw) {
+  var huidig = ervaringen(), ids = {}, sleutels = {}, toegevoegd = 0, dubbel = 0;
+  huidig.forEach(function (e) { ids[e.id] = 1; sleutels[dubbelSleutel(e)] = 1; });
+  nieuw.forEach(function (e) {
+    var s = dubbelSleutel(e);
+    if (ids[e.id] || sleutels[s]) { dubbel++; return; }
+    huidig.push(e); ids[e.id] = 1; sleutels[s] = 1; toegevoegd++;
+  });
+  bewaarErvaringen(huidig);
+  return { toegevoegd: toegevoegd, dubbel: dubbel };
+}
+function verwerkTerugzetTekst(tekst) {
+  var r = parseErvaringen(tekst);
+  if (r.fout) { melding(r.fout); return; }
+  if (!r.lijst.length) { melding('Er zijn geen bruikbare ervaringen gevonden.'); return; }
+  var s = voegSamen(r.lijst);
+  var t = s.toegevoegd + ' ervaring' + (s.toegevoegd === 1 ? '' : 'en') + ' toegevoegd, ' + s.dubbel + ' dubbel' + (s.dubbel === 1 ? '' : 'e') + ' overgeslagen.';
+  if (r.overgeslagen) t += ' ' + r.overgeslagen + ' ' + (r.overgeslagen === 1 ? 'regel was' : 'regels waren') + ' niet leesbaar.';
+  if (location.hash.indexOf('#/ervaringen') === 0) { viewErvaringen(); } else if (location.hash.indexOf('#/opties') === 0) { viewOpties(); }
+  melding(t);
+}
+function viewTerugzetten() {
+  setTabs('');
+  main.innerHTML = '<button class="terug" type="button" data-terug="1">&larr; Terug</button><h2>Zet ervaringen terug</h2>' +
+    '<p>Kies het bestand dat je eerder hebt bewaard, of plak de gekopieerde tekst. Wat je al hebt, blijft staan. Dubbele ervaringen worden overgeslagen.</p>' +
+    '<label class="knop accent" style="display:block">Kies een bestand<input type="file" id="terugbestand" accept=".json,application/json,text/plain" style="display:block;width:100%;margin-top:.4rem;font-size:.8rem"></label>' +
+    '<h3>Of plak de tekst</h3><textarea id="terugtekst" rows="5" style="width:100%;font-size:.8rem" placeholder="Plak hier de tekst"></textarea>' +
+    '<button class="knop groen" type="button" data-plak="1">Zet geplakte tekst terug</button><p class="tip" id="backupmelding" role="status"></p>';
 }
 
 /* ---------- Routes ---------- */
@@ -259,6 +573,9 @@ function route() {
   else if (p[1] === 'menu' && p[2] === 'gerecht') { viewGerecht(decodeURIComponent(p[3] || '')); }
   else if (p[1] === 'menu') { viewMenu(); }
   else if (p[1] === 'opties') { viewOpties(); }
+  else if (p[1] === 'ervaringen') { viewErvaringen(); }
+  else if (p[1] === 'ervaring') { viewForm(); }
+  else if (p[1] === 'terugzetten') { viewTerugzetten(); }
   else { if (zoekveld.value) { zoekveld.value = ''; } wisknop.className = 'wis'; viewHome(); }
   if (p[1] !== 'zoek') { if (zoekveld.value && p[1] !== 'gerecht') { zoekveld.value = ''; } wisknop.className = zoekveld.value ? 'wis aan' : 'wis'; }
   window.scrollTo(0, 0);
@@ -281,7 +598,7 @@ document.getElementById('optiesknop').addEventListener('click', function () { lo
 window.addEventListener('hashchange', route);
 
 main.addEventListener('click', function (e) {
-  var t = e.target; while (t && t !== main && !(t.getAttribute && (t.hasAttribute('data-menu') || t.hasAttribute('data-open') || t.hasAttribute('data-zoek') || t.hasAttribute('data-nav') || t.hasAttribute('data-cat') || t.hasAttribute('data-terug') || t.hasAttribute('data-weg') || t.hasAttribute('data-deel') || t.hasAttribute('data-leeg') || t.hasAttribute('data-maat')))) t = t.parentNode;
+  var t = e.target; while (t && t !== main && !(t.getAttribute && (t.hasAttribute('data-menu') || t.hasAttribute('data-open') || t.hasAttribute('data-zoek') || t.hasAttribute('data-nav') || t.hasAttribute('data-cat') || t.hasAttribute('data-terug') || t.hasAttribute('data-weg') || t.hasAttribute('data-deel') || t.hasAttribute('data-leeg') || t.hasAttribute('data-maat') || t.hasAttribute('data-ervnieuw-id') || t.hasAttribute('data-ervnieuw-naam') || t.hasAttribute('data-bewerk') || t.hasAttribute('data-ervweg') || t.hasAttribute('data-oordeel') || t.hasAttribute('data-bewaar') || t.hasAttribute('data-annuleer') || t.hasAttribute('data-filter') || t.hasAttribute('data-bewaarbestand') || t.hasAttribute('data-kopieer') || t.hasAttribute('data-terugzet') || t.hasAttribute('data-plak')))) t = t.parentNode;
   if (!t || t === main) return;
   var a = function (k) { return t.getAttribute(k); };
   if (t.hasAttribute('data-menu')) {
@@ -299,11 +616,41 @@ main.addEventListener('click', function (e) {
     if (navigator.share) { navigator.share({ title: 'Mijn menu', text: tekst }).catch(function () {}); }
     else if (navigator.clipboard) { navigator.clipboard.writeText(tekst).then(function () { alert('Het menu is gekopieerd.'); }, function () { alert(tekst); }); }
     else { alert(tekst); }
+  } else if (t.hasAttribute('data-ervnieuw-id')) {
+    var gid = a('data-ervnieuw-id'); startForm({ gerecht: BYID[gid].naam, gerechtId: gid });
+  } else if (t.hasAttribute('data-ervnieuw-naam')) { startForm({ gerecht: a('data-ervnieuw-naam') });
+  } else if (t.hasAttribute('data-bewerk')) { startForm({ id: a('data-bewerk') });
+  } else if (t.hasAttribute('data-ervweg')) {
+    var wid = a('data-ervweg');
+    if (verwijderErvaring(wid)) { if (FORM && FORM.id === wid) terugNaForm(); else route(); }
+  } else if (t.hasAttribute('data-oordeel')) {
+    leesForm(); FORM.oordeel = a('data-oordeel');
+    var knoppen = main.querySelectorAll('[data-oordeel]');
+    for (var i = 0; i < knoppen.length; i++) { var aan = knoppen[i].getAttribute('data-oordeel') === FORM.oordeel; knoppen[i].classList.toggle('aan', aan); knoppen[i].setAttribute('aria-pressed', String(aan)); }
+    document.getElementById('f-fout').textContent = '';
+  } else if (t.hasAttribute('data-bewaar')) { bewaarForm();
+  } else if (t.hasAttribute('data-annuleer')) { terugNaForm();
+  } else if (t.hasAttribute('data-filter')) { FILTER = a('data-filter'); viewErvaringen();
+  } else if (t.hasAttribute('data-bewaarbestand')) { bewaarBestand();
+  } else if (t.hasAttribute('data-kopieer')) { kopieerTekst();
+  } else if (t.hasAttribute('data-terugzet')) { location.hash = '#/terugzetten';
+  } else if (t.hasAttribute('data-plak')) { verwerkTerugzetTekst(document.getElementById('terugtekst').value);
   } else if (t.hasAttribute('data-maat')) {
     var k = a('data-maat'); schrijf('drankErbij.tekst', k); document.documentElement.className = k === 'groot' ? '' : 'ts-' + k; viewOpties();
   }
 });
-main.addEventListener('change', function (e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-gang')) { menuGang(t.getAttribute('data-gang'), t.value); viewMenu(); } });
+main.addEventListener('change', function (e) {
+  var t = e.target;
+  if (t && t.hasAttribute && t.hasAttribute('data-gang')) { menuGang(t.getAttribute('data-gang'), t.value); viewMenu(); }
+  if (t && t.id === 'terugbestand' && t.files && t.files[0]) {
+    var fr = new FileReader();
+    fr.onload = function () { verwerkTerugzetTekst(String(fr.result || '')); };
+    fr.onerror = function () { melding('Het bestand kon niet worden gelezen.'); };
+    fr.readAsText(t.files[0]);
+  }
+});
+main.addEventListener('submit', function (e) { e.preventDefault(); if (FORM) bewaarForm(); });
+main.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && FORM) { e.preventDefault(); e.target.blur(); } });
 
 /* ---------- FASE 2: "Vraag het de AI" (nog niet actief) ----------
    Hier komt later de AI-aanroep. Plan:

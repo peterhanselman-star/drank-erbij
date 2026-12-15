@@ -67,7 +67,7 @@ p{margin:.4rem 0}
 .rij select{flex:1 1 100%;min-width:0;font-size:.85rem;font-weight:700;padding:.3rem .4rem;border:3px solid var(--rand);border-radius:.6rem;background:#fff;min-height:2.6rem}
 .rij button{flex:1 1 100%;font-size:.85rem;font-weight:800;padding:.3rem .7rem;border-radius:.6rem;border:3px solid #a33;background:#fff;color:#a33;min-height:2.6rem}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:#fff;border-top:3px solid var(--accent);padding-bottom:env(safe-area-inset-bottom)}
-nav.tabs a{position:relative;flex:1 1 0;text-align:center;text-decoration:none;color:var(--txt);font-weight:800;font-size:.85rem;padding:.55rem .1rem .5rem;line-height:1.15;min-height:3.4rem;display:flex;align-items:center;justify-content:center}
+nav.tabs a{position:relative;flex:1 1 0;min-width:0;text-align:center;text-decoration:none;color:var(--txt);font-weight:800;font-size:.72rem;padding:.55rem .1rem .5rem;line-height:1.15;min-height:3.4rem;display:flex;align-items:center;justify-content:center}
 nav.tabs a.actief{background:var(--accent);color:#fff}
 .teller{position:absolute;top:.15rem;right:.3rem;background:#fff;color:var(--accent);border:2px solid var(--accent);border-radius:1rem;min-width:1.4rem;line-height:1.1rem;padding:0 .25rem;font-size:.65rem}.teller.nul{display:none}
 nav.tabs a.actief .teller{border-color:#fff}
@@ -75,6 +75,46 @@ nav.tabs a.actief .teller{border-color:#fff}
 .maat button{flex:1 1 30%;min-height:3rem;font-weight:800;border:3px solid var(--accent);border-radius:.7rem;background:#fff;color:var(--accent);font-size:.85rem}
 .maat button.aan{background:var(--accent);color:#fff}
 input.uit{width:100%;font-size:1rem;padding:.5rem;border:3px dashed var(--rand);border-radius:.6rem;background:#eee}
+/* v2: ervaringen */
+.knop.ervknop{text-align:center;border-color:#1f4e79;color:#1f4e79;background:#eef4fa}
+.cat.eigen{background:#e3edf7;color:#1f4e79}
+.gerecht.eigen{border-color:#1f4e79}
+.jouwerv{background:#fff8e6;border:3px solid #c9a227;border-radius:.8rem;padding:.3rem .5rem .4rem;margin:.5rem 0}
+.jouwkop{margin:.2rem 0 .3rem;font-size:1.05rem;color:#5a4700}
+.erv{background:#fff;border:3px solid #cfc3b5;border-left:.6rem solid #999;border-radius:.6rem;padding:.35rem .55rem .45rem;margin:.45rem 0}
+.erv.o-lekker{border-left-color:#1f6b3f}.erv.o-gaatwel{border-left-color:#c98a00}.erv.o-nietlekker{border-left-color:#a3241c}
+.ervgerecht{font-size:.85rem;font-weight:700;color:#4a4440}
+.ervdrank{font-size:1.1rem;font-weight:800;line-height:1.2}
+.oordeel{display:inline-block;border-radius:.5rem;padding:.05rem .5rem;font-weight:800;font-size:.85rem;margin:.15rem 0}
+.oordeel.o-lekker{background:#e3f3e8;color:#1f6b3f}.oordeel.o-gaatwel{background:#fff1d6;color:#7a4f00}.oordeel.o-nietlekker{background:#fbe3e1;color:#a3241c}
+.ervnotitie{font-size:.9rem;margin-top:.15rem}
+.ervdatum{font-size:.72rem;color:#4a4440;margin-top:.1rem}
+.ervknoppen{display:flex;gap:.4rem;margin-top:.35rem}
+.klein{flex:1;min-height:2.6rem;font-size:.85rem;font-weight:800;border:3px solid #1f4e79;border-radius:.6rem;background:#fff;color:#1f4e79}
+.klein.weg{border-color:#a33;color:#a33}
+.ervgroep{margin-top:.8rem}
+.groepkop{background:#efe4d8;border-radius:.6rem;padding:.2rem .6rem;margin:.6rem 0 .2rem}
+.filters{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}
+.filter{flex:1 1 44%;min-height:2.8rem;font-size:.85rem;font-weight:800;border:3px solid #7a6f66;border-radius:2rem;background:#fff;padding:.2rem .5rem}
+.filter.aan{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.veld{display:block;margin:.6rem 0}
+.veld>span{display:block;font-weight:800;margin-bottom:.2rem}
+.veld input,.veld textarea{width:100%;font-size:1.05rem;padding:.45rem .6rem;border:3px solid #7a6f66;border-radius:.7rem;background:#fff;color:#000}
+.veld textarea{resize:vertical;min-height:3.6rem}
+.oordelen{display:flex;flex-direction:column;gap:.5rem}
+.oordknop{display:flex;align-items:center;gap:.6rem;width:100%;min-height:3.4rem;font-size:1.05rem;font-weight:800;border:4px solid #999;border-radius:.8rem;background:#fff;padding:.3rem .8rem;text-align:left}
+.oordknop .ico{font-size:1.5rem;line-height:1}
+.oordknop.o-lekker{border-color:#1f6b3f;color:#1f6b3f}.oordknop.o-gaatwel{border-color:#b57d00;color:#7a4f00}.oordknop.o-nietlekker{border-color:#a3241c;color:#a3241c}
+.oordknop.aan{color:#fff}
+.oordknop.o-lekker.aan{background:#1f6b3f}.oordknop.o-gaatwel.aan{background:#8a5a00}.oordknop.o-nietlekker.aan{background:#a3241c}
+.oordknop.aan::after{content:"✓";margin-left:auto;font-size:1.2rem}
+.fout{color:#a3241c;font-weight:800}
+.fout:empty{display:none}
+.menulekker{background:#e3f3e8;border-left:.6rem solid #1f6b3f;border-radius:.6rem;padding:.3rem .55rem;margin:.35rem 0;font-size:.9rem}
+.menulekker strong{display:block}
+.knop small{display:block}
+#kopievlak textarea{font-size:.7rem}
+.knop.accent small{color:#f6e6e8}
 </style>
 </head>
 <body>
@@ -89,7 +129,8 @@ input.uit{width:100%;font-size:1rem;padding:.5rem;border:3px dashed var(--rand);
 <nav class="tabs" aria-label="Hoofdmenu">
   <a href="#/" id="tab-zoek">Zoeken</a>
   <a href="#/bladeren" id="tab-blader">Bladeren</a>
-  <a href="#/menu" id="tab-menu">Mijn menu<span class="teller" id="teller">0</span></a>
+  <a href="#/menu" id="tab-menu">Menu<span class="teller" id="teller">0</span></a>
+  <a href="#/ervaringen" id="tab-ervaring">Ervaring</a>
 </nav>
 <script src="app.js"></script>
 </body>
