@@ -95,6 +95,8 @@ function scoreCand(it, qn, qt, qc) {
   s = best ? best + bonus : 0;
   return Math.min(s, 99);
 }
+/* Exact gelijk: zelfde tekst na normaliseren (kleine letters, geen accenten), ook zonder spaties/streepjes ("mosterd soep" = "mosterdsoep"). */
+function exactGelijk(a, b) { return a === b || a.replace(/ /g, '') === b.replace(/ /g, ''); }
 function zoek(q) {
   var qn = norm(q), qt = tokens(qn), qc = qt.join('');
   if (!qc || qc.length < 2) return [];
@@ -102,9 +104,9 @@ function zoek(q) {
   INDEX.forEach(function (e) {
     var b = 0;
     e.items.forEach(function (it) { var s = scoreCand(it, qn, qt, qc); if (s > b) b = s; });
-    if (b >= 30) res.push({ g: e.g, score: b });
+    if (b >= 30) res.push({ g: e.g, score: b, exact: e.items.some(function (it) { return exactGelijk(it.n, qn); }) });
   });
-  res.sort(function (a, b) { return b.score - a.score || a.g.naam.length - b.g.naam.length || (a.g.naam < b.g.naam ? -1 : 1); });
+  res.sort(function (a, b) { return (b.exact ? 1 : 0) - (a.exact ? 1 : 0) || b.score - a.score || a.g.naam.length - b.g.naam.length || (a.g.naam < b.g.naam ? -1 : 1); });
   return res;
 }
 var GOED = 80;   /* vanaf deze score tonen we direct het antwoord */
@@ -168,7 +170,13 @@ function viewZoek(q) {
   var best = res[0];
   var eigen = zoekEigen(q), ebest = eigen[0];
   /* Eigen gerechten (niet in de lijst) met een goede match eerst tonen */
-  var eigenGoed = eigen.filter(function (r) { return r.score >= GOED && (!best || r.score >= best.score || best.score < GOED); });
+  var lijstExact = !!(best && best.exact);
+  var eigenGoed = eigen.filter(function (r) {
+    if (r.exact && !lijstExact) return true;            /* eigen gerecht met exact dezelfde naam wint van een vage lijstmatch */
+    if (lijstExact && !r.exact) return false;           /* exacte lijstmatch wint van een vage eigen match */
+    return r.score >= GOED && (!best || r.score >= best.score || best.score < GOED);
+  });
+  if (eigenGoed.length && (!best || best.score < GOED) && !lijstExact) { eigenGoed.slice(0, 3).forEach(function (r) { html += eigenGerechtHtml(r.eigen); }); main.innerHTML = html; return; }
   eigenGoed.slice(0, 3).forEach(function (r) { html += eigenGerechtHtml(r.eigen); });
   if (!best || best.score < 35) {
     if (eigenGoed.length) { main.innerHTML = html; return; }
@@ -287,22 +295,27 @@ function datumTekst(s) {
   if (!m) return '';
   return (+m[3]) + ' ' + MAANDEN[+m[2] - 1] + ' ' + m[1];
 }
-/* Welk gerecht uit de lijst hoort bij een zelf getypte naam? Alleen bij een (vrijwel) exacte naam of synoniem. */
+/* v3: koppelen alleen bij een exacte (genormaliseerde) naam of synoniem van een gerecht uit de lijst.
+   Eerst een exacte NAAM, pas daarna een exact synoniem. Geen vage of gedeeltelijke koppeling. */
 function vindLijstGerecht(naam) {
   var n = norm(naam);
   if (!n) return null;
-  var nc = tokens(n).join('');
-  for (var i = 0; i < DATA.gerechten.length; i++) {
-    var g = DATA.gerechten[i];
-    var namen = [g.naam].concat(g.synoniemen);
-    for (var j = 0; j < namen.length; j++) {
-      var m = norm(namen[j]);
-      if (m === n || (nc.length >= 3 && tokens(m).join('') === nc)) return g;
-    }
+  var i, j, g;
+  for (i = 0; i < DATA.gerechten.length; i++) { if (exactGelijk(norm(DATA.gerechten[i].naam), n)) return DATA.gerechten[i]; }
+  for (i = 0; i < DATA.gerechten.length; i++) {
+    g = DATA.gerechten[i];
+    for (j = 0; j < g.synoniemen.length; j++) { if (exactGelijk(norm(g.synoniemen[j]), n)) return g; }
   }
   return null;
 }
-function ervaringLijstId(e) { if (e.gerechtId && BYID[e.gerechtId]) return e.gerechtId; var g = vindLijstGerecht(e.gerecht); return g ? g.id : null; }
+/* De koppeling volgt altijd uit de getypte naam. Een eerder opgeslagen gerechtId telt alleen als de getypte naam
+   nog bij dat gerecht hoort (exacte naam of synoniem). Zo wordt een oude, verkeerde koppeling vanzelf opnieuw beoordeeld,
+   zonder de opgeslagen gegevens te wijzigen. */
+function ervaringLijstId(e) {
+  var g = vindLijstGerecht(e.gerecht);
+  if (g) return g.id;
+  return null;
+}
 function ervaringenVoorGerecht(id) {
   return ervaringen().filter(function (e) { return ervaringLijstId(e) === id; }).sort(nieuwsteEerst);
 }
@@ -326,9 +339,9 @@ function zoekEigen(q) {
   eigenGroepen().forEach(function (gr) {
     var n = norm(gr.naam), tk = tokens(n);
     var s = scoreCand({ naam: true, n: n, tk: tk, cc: tk.join('') }, qn, qt, qc);
-    if (s >= 30) res.push({ eigen: gr, score: s });
+    if (s >= 30) res.push({ eigen: gr, score: s, exact: exactGelijk(n, qn) });
   });
-  res.sort(function (a, b) { return b.score - a.score; });
+  res.sort(function (a, b) { return (b.exact ? 1 : 0) - (a.exact ? 1 : 0) || b.score - a.score; });
   return res;
 }
 function oordeelBadge(o) { var x = OORDEEL[o]; return '<span class="oordeel o-' + o + '"><span aria-hidden="true">' + x.icoon + '</span> ' + esc(x.label) + '</span>'; }
@@ -361,7 +374,7 @@ function formHtml() {
   var f = FORM;
   return '<button class="terug" type="button" data-annuleer="1">&larr; Annuleren</button><h2>' + (f.id ? 'Ervaring wijzigen' : 'Mijn ervaring toevoegen') + '</h2>' +
     '<form id="ervform" autocomplete="off">' +
-    '<label class="veld"><span>Gerecht</span><input id="f-gerecht" type="text" maxlength="80" value="' + esc(f.gerecht) + '" placeholder="bijvoorbeeld spruitjes"></label>' +
+    '<label class="veld"><span>Gerecht</span><input id="f-gerecht" type="text" maxlength="80" value="' + esc(f.gerecht) + '" placeholder="bijvoorbeeld spruitjes"><small class="tip">Je kunt deze naam zelf aanpassen.</small></label>' +
     '<label class="veld"><span>Drank</span><input id="f-drank" type="text" maxlength="80" value="' + esc(f.drank) + '" placeholder="bijvoorbeeld bier"></label>' +
     '<div class="veld"><span id="lbl-oordeel">Hoe was het?</span><div class="oordelen" role="group" aria-labelledby="lbl-oordeel">' +
     OORDEEL_VOLGORDE.map(function (o) {
