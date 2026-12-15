@@ -109,6 +109,112 @@ function zoek(q) {
   res.sort(function (a, b) { return (b.exact ? 1 : 0) - (a.exact ? 1 : 0) || b.score - a.score || a.g.naam.length - b.g.naam.length || (a.g.naam < b.g.naam ? -1 : 1); });
   return res;
 }
+
+/* ---------- v6: algemene woorden ("Bedoel je…?") en strengere typefouten ---------- */
+var NAAMGROEPEN = { ei: ['ei', 'eieren', 'eitje', 'eitjes', 'eier'], eieren: ['ei', 'eieren', 'eitje', 'eitjes', 'eier'] };
+/* Komt het zoekwoord voor in dit woord? Als heel woord, als begin van een samenstelling (rijstebrij)
+   of als einde (kalfslever), en bij verkleinwoorden (levertjes). Nooit midden in een woord (selderijstengels). */
+function woordPast(t, vormen) {
+  for (var i = 0; i < vormen.length; i++) {
+    var w = vormen[i];
+    if (t === w || stem(t) === stem(w)) return true;
+    if (w.length >= 4 && t.length > w.length) {
+      if (t.indexOf(w) === 0) return true;
+      if (t.slice(-w.length) === w) return true;
+      if (w.length >= 5) {
+        var staart = ['tje', 'tjes', 'je', 'jes', 'pje', 'pjes', 'kje', 'kjes'];
+        for (var k = 0; k < staart.length; k++) if (t.slice(-(w.length + staart[k].length)) === w + staart[k]) return true;
+      }
+    }
+  }
+  return false;
+}
+function vormenVan(w) { return NAAMGROEPEN[w] || [w]; }
+function naamHeeftWoord(e, vormen) {
+  /* v6: alleen de naam van het gerecht telt; synoniemen zijn vaak bijgerechten ("ham en kaas") en geven rare keuzes */
+  var tk = e.items[0].n.split(' ');
+  for (var j = 0; j < tk.length; j++) if (woordPast(tk[j], vormen)) return true;
+  /* synoniemen alleen als het zoekwoord vooraan staat ("spaghetti carbonara"), niet als bijgerecht ("ham en kaas") */
+  for (var i = 1; i < e.items.length; i++) {
+    var stk = e.items[i].n.split(' ');
+    if (woordPast(stk[0], vormen)) return true;
+    /* of het zoekwoord staat als heel woord in een synoniem ("gebakken rijst", "sushi rijst") */
+    for (var j2 = 1; j2 < stk.length; j2++) for (var v = 0; v < vormen.length; v++) if (stk[j2] === vormen[v] || stem(stk[j2]) === stem(vormen[v])) return true;
+  }
+  return false;
+}
+var ALGEMEEN = { spaghetti:1, risotto:1, zalm:1, ei:1, eieren:1, rijst:1, gevogelte:1, lever:1 };
+var GEVOGELTE = ['kip', 'kippen', 'kalkoen', 'eend', 'eenden', 'gans', 'ganzen', 'fazant', 'patrijs', 'parelhoen', 'kwartel', 'gevogelte', 'poule', 'poulet', 'haan', 'piepkuiken', 'kuiken'];
+function isGevogelte(e) {
+  if (e.g.id === 'foie-gras' || e.g.id === 'eendenlever') return false; /* lever, geen gevogelte als gerecht */
+  var tk = e.items[0].n.split(' ');
+  for (var j = 0; j < tk.length; j++) for (var i = 0; i < GEVOGELTE.length; i++) if (tk[j] === GEVOGELTE[i] || (GEVOGELTE[i].length >= 5 && tk[j].indexOf(GEVOGELTE[i]) === 0)) return true;
+  return false;
+}
+function exacteNaam(qn) {
+  for (var i = 0; i < INDEX.length; i++) if (exactGelijk(INDEX[i].items[0].n, qn)) return INDEX[i].g;
+  return null;
+}
+/* Geeft een lijst gerechten als de zoekopdracht een algemeen woord is dat bij meerdere gerechten hoort, anders null. */
+function keuzeLijst(q) {
+  var qn = norm(q), qt = tokens(qn);
+  if (qt.length !== 1 || qt[0].length < 2) return null;
+  if (exacteNaam(qn)) return null;
+  /* Alleen deze algemene woorden geven een keuzelijst; andere zoekopdrachten werken zoals in v5. */
+  if (!ALGEMEEN[qt[0]]) return null;
+  var w = qt[0], uit = [];
+  if (w === 'gevogelte') {
+    INDEX.forEach(function (e) { if (isGevogelte(e) && e.g.categorie !== 'Smaken & kruiden') uit.push(e.g); });
+  } else {
+    var vormen = vormenVan(w);
+    INDEX.forEach(function (e) { if (naamHeeftWoord(e, vormen) && e.g.categorie !== 'Smaken & kruiden') uit.push(e.g); });
+  }
+  if (uit.length < 2) return null;
+  uit.sort(function (a, b) { return a.naam.localeCompare(b.naam, 'nl'); });
+  return uit;
+}
+/* Typefoutcontrole: een zoekwoord moet echt op een woord van het gerecht lijken.
+   Gelijk, zelfde stam, begin van een woord (kip -> kippen), of een kleine typefout bij woorden van minstens 4 letters
+   met dezelfde beginletter. Zo wordt "rijst" nooit "rijstebrij" via een ander gerecht? zie rapport: begin van woord mag,
+   maar een kort woord dat alleen het begin van een langer zoekwoord is (sla in slakken) telt niet. */
+function woordLijkt(q, c) {
+  if (q === c || stem(q) === stem(c)) return true;
+  if (q.length >= 3 && c.length > q.length && c.indexOf(q) === 0) return true;
+  if (c.length >= 4 && q.length > c.length && q.indexOf(c) === 0 && c.length >= q.length - 2) return true;
+  if (q.indexOf(c) >= 0 && c.length >= 5 && q.length - c.length <= 3) return true;
+  if (c.indexOf(q) >= 0 && q.length >= 5) return true;
+  var min = Math.min(q.length, c.length);
+  if (min >= 4 && q.charAt(0) === c.charAt(0)) {
+    var max = min <= 6 ? 1 : 2;
+    if (Math.min(dist(q, c, max), dist(stem(q), stem(c), max)) <= max) return true;
+  }
+  return false;
+}
+function lijktErop(q, g) {
+  var qt = tokens(norm(q));
+  if (!qt.length) return false;
+  var e = null;
+  for (var i = 0; i < INDEX.length; i++) if (INDEX[i].g === g) { e = INDEX[i]; break; }
+  if (!e) return false;
+  return qt.some(function (t) {
+    return e.items.some(function (it) {
+      if (it.n.replace(/ /g, '').indexOf(t) >= 0 && t.length >= 4) return true;
+      return it.n.split(' ').some(function (c) { return c && woordLijkt(t, c); });
+    });
+  });
+}
+/* Typefout in een algemeen woord ("risoto", "speghetti"): zelfde keuzelijst als het goede woord. */
+function keuzeLijstTypefout(q) {
+  var qt = tokens(norm(q));
+  if (qt.length !== 1 || qt[0].length < 5) return null;
+  var w = qt[0];
+  if (exacteNaam(norm(q))) return null;
+  for (var woord in ALGEMEEN) {
+    if (woord === w || woord.length < 5 || woord.charAt(0) !== w.charAt(0)) continue;
+    if (dist(w, woord, 1) <= 1) return keuzeLijst(woord);
+  }
+  return null;
+}
 var GOED = 80;   /* vanaf deze score tonen we direct het antwoord */
 var MIN_ALT = 55;
 
@@ -178,6 +284,17 @@ function viewZoek(q) {
   });
   if (eigenGoed.length && (!best || best.score < GOED) && !lijstExact) { eigenGoed.slice(0, 3).forEach(function (r) { html += eigenGerechtHtml(r.eigen); }); main.innerHTML = html; toonMeldBevestiging(); return; }
   eigenGoed.slice(0, 3).forEach(function (r) { html += eigenGerechtHtml(r.eigen); });
+  /* v6: eerst ongerelateerde (typefout)treffers weggooien */
+  res = res.filter(function (r) { return r.exact || lijktErop(q, r.g); });
+  best = res[0];
+  var keuze = keuzeLijst(q) || keuzeLijstTypefout(q);
+  if (keuze) {
+    html += '<div class="keuzelijst"><h2>Bedoel je…?</h2><p class="tip">Je zocht "' + esc(q) + '". Tik op het gerecht dat je bedoelt.</p>' +
+      keuze.map(function (g) { return '<button class="knop keuzeknop" type="button" data-open="' + esc(g.id) + '">' + esc(g.naam) + '</button>'; }).join('') + '</div>' +
+      kloptNietKnop();
+    main.innerHTML = html;
+    return;
+  }
   if (!best || best.score < 35) {
     if (eigenGoed.length) { main.innerHTML = html; return; }
     if (ebest && ebest.score >= MIN_ALT) {
@@ -585,7 +702,7 @@ function viewTerugzetten() {
 
 /* ===== v5: meldingen ("Klopt niet") =====
    Peter meldt wat niet klopt en stuurt het zelf naar de Ontwikkelaar. De app leert hier NIETS van en past niets automatisch aan. */
-var APP_VERSIE = 'v5';
+var APP_VERSIE = 'v6';
 var MK = 'drankErbij.meldingen';
 var PROBLEMEN = [['gerecht', 'Verkeerd gerecht'], ['drank', 'Raar drankadvies'], ['ontbreekt', 'Gerecht ontbreekt']];
 function probleemNaam(k) { for (var i = 0; i < PROBLEMEN.length; i++) if (PROBLEMEN[i][0] === k) return PROBLEMEN[i][1]; return k; }
@@ -603,6 +720,12 @@ function huidigeZoekterm() {
 }
 function huidigeResultaten() {
   var uit = [];
+  var keuzes = main.querySelectorAll('.keuzeknop');
+  if (keuzes.length) { /* v6: keuzelijst "Bedoel je…?" */
+    var namen = [];
+    for (var k = 0; k < keuzes.length; k++) namen.push(keuzes[k].textContent.trim());
+    return [{ naam: 'Keuzelijst "Bedoel je…?": ' + namen.join(', '), eigen: false, dranken: [] }];
+  }
   var kaarten = main.querySelectorAll('.gerecht');
   for (var i = 0; i < kaarten.length; i++) {
     var h2 = kaarten[i].querySelector('h2');
